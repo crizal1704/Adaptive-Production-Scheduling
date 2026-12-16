@@ -1,0 +1,23 @@
+{
+  "name": "adaptive-production-scheduling-3d",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Mechanical Engineering Open-Ended Experiment 5: Adaptive Production Scheduling Strategies for Multi-Product Manufacturing Systems",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "^0.460.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "qrcode": "^1.5.4",
+    "vite": "^5.4.11"
+  }
+}
