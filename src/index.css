@@ -1368,13 +1368,32 @@ body,
   }
 }
 
+.webgl-fallback-overlay,
+.error-boundary-box {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 13, 26, 0.94);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  z-index: 30;
+}
+.error-boundary-box {
+  position: fixed;
+}
+
 @media (max-width: 960px) {
   .app-shell { height: auto; min-height: 100vh; overflow: auto; }
+  .top-navbar { flex-wrap: wrap; }
   .main-workspace {
     grid-template-columns: 1fr;
     overflow: visible;
   }
-  .factory-viewport-wrapper { height: 460px; }
+  .factory-viewport-wrapper { height: 420px; }
   .live-charts-bar {
     grid-template-columns: 1fr 1fr;
     height: auto;
@@ -1385,4 +1404,14 @@ body,
   .perf-charts-grid {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 600px) {
+  .factory-viewport-wrapper { height: 340px; }
+  .viewport-hud-bottom { grid-template-columns: 1fr; bottom: 24px; }
+  .live-charts-bar { grid-template-columns: 1fr; }
+  .buffer-matrix-grid { grid-template-columns: repeat(2, 1fr); }
+  .hmi-btn { min-height: 36px; }
+  .io-row { grid-template-columns: 12px 42px 1fr 64px; }
+  .io-tag { display: none; }
 }

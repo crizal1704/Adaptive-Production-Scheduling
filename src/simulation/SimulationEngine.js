@@ -334,6 +334,10 @@ export class SimulationEngine {
       ws.status = 'PROCESSING';
       this.updatePLCState(0);
       this.logEvent('REPAIR', `${wsId} RESTORED! Resuming paused machining task.`);
+    } else if (ws.processingProductId && ws.prevStatusBeforeFail === 'UNLOADING') {
+      ws.status = 'UNLOADING';
+      this.updatePLCState(0);
+      this.logEvent('REPAIR', `${wsId} RESTORED! Resuming finished part unload.`);
     } else if (ws.reservedForId) {
       ws.status = 'RESERVED';
       this.updatePLCState(0);
@@ -453,7 +457,9 @@ export class SimulationEngine {
     const t = Math.max(this.simTime, 0.001);
     const completed = this.metrics.totalCompleted;
     const makespan =
-      completed > 0 && this.products.every((p) => p.stage === 'FINISHED')
+      completed > 0 &&
+      completed === this.metrics.totalIntroduced &&
+      this.products.every((p) => p.countedFinished)
         ? this.metrics.lastCompletionTime
         : this.simTime;
     const effectiveTime = Math.max(makespan, 0.001);
@@ -621,7 +627,7 @@ export class SimulationEngine {
     if (this.isBufferFull()) return;
     for (const type of PRODUCT_TYPES) {
       const cfg = this.productConfig[type];
-      if (cfg.targetQuantity > 0 && this.autoFeedCounts[type] >= cfg.targetQuantity) continue;
+      if (this.autoFeedCounts[type] >= cfg.targetQuantity) continue;
       this.autoFeedTimers[type] -= dt;
       if (this.autoFeedTimers[type] <= 0) {
         const added = this.addProduct(type, true);
@@ -990,7 +996,7 @@ export class SimulationEngine {
   updateProducts(dt, bufferFull) {
     // Process products front-to-back (highest X first) so spacing checks stay accurate
     const ordered = [...this.products].sort((a, b) => b.x - a.x);
-    const mergeOccupied = this.products.some((p) => p.stage === 'MERGING_IN');
+    let mergeOccupied = this.products.some((p) => p.stage === 'MERGING_IN');
 
     for (const p of ordered) {
       if (p.stage === 'ON_FEEDER') {
@@ -1020,6 +1026,7 @@ export class SimulationEngine {
           if (!mainEntryBusy) {
             p.x = LAYOUT.FEEDER_MERGE_START_X;
             p.stage = 'MERGING_IN';
+            mergeOccupied = true;
           } else {
             p.x = LAYOUT.FEEDER_MERGE_START_X;
           }
@@ -1143,6 +1150,7 @@ export class SimulationEngine {
         }
       } else if (p.stage === 'WS_EXITING') {
         const wsId = p.assignedWs || 'WS1';
+        if (this.workstations[wsId]?.failed) continue;
         const nextX = p.x + CONVEYOR_SPEED * dt;
         // Wait if branch outfeed immediately ahead is occupied
         const blocked = this.products.some(

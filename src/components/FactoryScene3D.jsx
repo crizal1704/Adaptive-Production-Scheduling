@@ -149,63 +149,58 @@ function buildAngledConveyor(x1, z1, x2, z2, width, beltTex, yTop = 0.72) {
   return seg;
 }
 
-function buildProductMesh(type) {
+function createProductAssets() {
+  const assets = {
+    A: {
+      baseGeo: new THREE.CylinderGeometry(0.19, 0.21, 0.22, 20),
+      baseMat: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.28, metalness: 0.45 }),
+      topGeo: new THREE.CylinderGeometry(0.11, 0.11, 0.14, 16),
+      topMat: new THREE.MeshStandardMaterial({ color: 0xfca5a5, roughness: 0.3, metalness: 0.6 }),
+    },
+    B: {
+      baseGeo: new THREE.BoxGeometry(0.36, 0.2, 0.36),
+      baseMat: new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.3, metalness: 0.45 }),
+      topGeo: new THREE.CylinderGeometry(0.12, 0.12, 0.1, 16),
+      topMat: new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.35, metalness: 0.55 }),
+    },
+    C: {
+      baseGeo: new THREE.BoxGeometry(0.4, 0.24, 0.32),
+      baseMat: new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.32, metalness: 0.4 }),
+      topGeo: new THREE.CylinderGeometry(0.06, 0.06, 0.08, 12),
+      topMat: new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.3, metalness: 0.55 }),
+    },
+  };
+  return assets;
+}
+
+function buildProductMesh(type, productAssets) {
   const group = new THREE.Group();
   const baseY = 0.72;
+  const a = productAssets[type] || productAssets.A;
 
   if (type === 'A') {
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xef4444,
-      roughness: 0.28,
-      metalness: 0.45,
-    });
-    const collarMat = new THREE.MeshStandardMaterial({
-      color: 0xfca5a5,
-      roughness: 0.3,
-      metalness: 0.6,
-    });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.22, 20), mat);
+    const base = new THREE.Mesh(a.baseGeo, a.baseMat);
     base.position.y = baseY + 0.11;
     base.castShadow = true;
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 16), collarMat);
+    const top = new THREE.Mesh(a.topGeo, a.topMat);
     top.position.y = baseY + 0.29;
     top.castShadow = true;
     group.add(base, top);
   } else if (type === 'B') {
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x3b82f6,
-      roughness: 0.3,
-      metalness: 0.45,
-    });
-    const bossMat = new THREE.MeshStandardMaterial({
-      color: 0x93c5fd,
-      roughness: 0.35,
-      metalness: 0.55,
-    });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.36), mat);
+    const base = new THREE.Mesh(a.baseGeo, a.baseMat);
     base.position.y = baseY + 0.1;
     base.castShadow = true;
-    const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.1, 16), bossMat);
+    const boss = new THREE.Mesh(a.topGeo, a.topMat);
     boss.position.y = baseY + 0.25;
     boss.castShadow = true;
     group.add(base, boss);
   } else {
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x22c55e,
-      roughness: 0.32,
-      metalness: 0.4,
-    });
-    const portMat = new THREE.MeshStandardMaterial({
-      color: 0x86efac,
-      roughness: 0.3,
-      metalness: 0.55,
-    });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.24, 0.32), mat);
+    const body = new THREE.Mesh(a.baseGeo, a.baseMat);
     body.position.y = baseY + 0.12;
     body.castShadow = true;
-    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 12), portMat);
+    const p1 = new THREE.Mesh(a.topGeo, a.topMat);
     p1.position.set(-0.09, baseY + 0.27, 0);
-    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 12), portMat);
+    const p2 = new THREE.Mesh(a.topGeo, a.topMat);
     p2.position.set(0.09, baseY + 0.27, 0);
     group.add(body, p1, p2);
   }
@@ -231,6 +226,7 @@ export default function FactoryScene3D({
   const containerRef = useRef(null);
   const sceneObjectsRef = useRef(null);
   const [showLabels, setShowLabels] = useState(true);
+  const [webglError, setWebglError] = useState(null);
   const showLabelsRef = useRef(true);
 
   useEffect(() => {
@@ -263,14 +259,32 @@ export default function FactoryScene3D({
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
     camera.position.set(...CAMERA_PRESETS.isometric.pos);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch (err) {
+      setWebglError('WebGL is unavailable or disabled in this browser. Simulation logic, PLC, and experiments remain active.');
+      return undefined;
+    }
+
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
+    renderer.domElement.style.touchAction = 'none';
     container.appendChild(renderer.domElement);
+
+    const onContextLost = (e) => {
+      e.preventDefault();
+      setWebglError('WebGL rendering context was lost. Please reload or check GPU acceleration.');
+    };
+    const onContextRestored = () => {
+      setWebglError(null);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -278,8 +292,14 @@ export default function FactoryScene3D({
     controls.maxPolarAngle = Math.PI / 2 - 0.08;
     controls.minDistance = 5;
     controls.maxDistance = 36;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
     controls.target.set(...CAMERA_PRESETS.isometric.target);
     controls.update();
+
+    const productAssets = createProductAssets();
 
     // Lighting
     const hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x0f172a, 0.75);
@@ -731,7 +751,6 @@ export default function FactoryScene3D({
     const hmiHousing = new THREE.Group();
     hmiHousing.position.set(0.4, 1.48, 3.6);
     hmiHousing.rotation.x = -0.45;
-    hmiHousing.rotation.y = Math.PI; // face toward camera (+Z) -> wait: front faces -Z or +Z? Let's face +Z (user side)
     hmiHousing.rotation.y = 0;
     const hmiBox = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 0.78, 0.12),
@@ -933,7 +952,7 @@ export default function FactoryScene3D({
           activeIds.add(p.id);
           let mesh = productMeshes.get(p.id);
           if (!mesh) {
-            mesh = buildProductMesh(p.type);
+            mesh = buildProductMesh(p.type, productAssets);
             scene.add(mesh);
             productMeshes.set(p.id, mesh);
           }
@@ -987,7 +1006,25 @@ export default function FactoryScene3D({
     return () => {
       cancelAnimationFrame(animId);
       ro.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
+      Object.values(productAssets).forEach((a) => {
+        a.baseGeo.dispose();
+        a.baseMat.dispose();
+        a.topGeo.dispose();
+        a.topMat.dispose();
+      });
+      scene.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => {
+            if (m.map) m.map.dispose();
+            m.dispose();
+          });
+        }
+      });
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -1001,6 +1038,12 @@ export default function FactoryScene3D({
   return (
     <div className="factory-viewport-wrapper">
       <div ref={containerRef} className="factory-canvas-container" />
+      {webglError && (
+        <div className="webgl-fallback-overlay">
+          <strong>3D WebGL Viewport Unavailable</strong>
+          <p>{webglError}</p>
+        </div>
+      )}
 
       {/* Top Overlay: Equipment & Mode Status */}
       <div className="viewport-hud-top">
